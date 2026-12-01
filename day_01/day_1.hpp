@@ -32,9 +32,12 @@ CLASS_DEF(DAY) {
     void v2() const override {
         std::vector<int> values (sequence.size());
 
-        int i = 0;
-        int v = 0;
-        std::ranges::for_each(sequence, [&](auto& f) { v += f; values[i] = v; ++i; });
+        {
+            int i = 0;
+            int v = 0;
+            std::ranges::for_each(sequence, [&](auto& f) { v += f; values[i] = v; ++i; });
+        }
+        
         // each index is the value after applying the delta.
         // 0 must therefore be handled as special: if the last value is zero, that's actually the first that happens twice
         // Because I can't be bothered to map it to a size+1 vector to account for the 0 and introduce a billion off by one issues.
@@ -44,29 +47,43 @@ CLASS_DEF(DAY) {
             return;
         }
 
-        std::ranges::for_each(values, [](auto& z){ std::cout << z << "\n"; });
+        // std::ranges::for_each(values, [](auto& z){ std::cout << z << "\n"; });
 
         int cycle_delta = values.back();
-        auto copy = values;
-        int value = 0;
-        bool found = false;
-        while (! found) {
-            std::ranges::for_each(copy, [&](int& f) { f += cycle_delta; std::cout << " add " << f << "\n"; });
 
-            for (auto& x : copy) {
-                for (auto& y : values) {
-                    if (x == y) {
-                        std::cout << "cmp" << x << ", " << y << "\n";
-                        value = x;
-                        found = true;
-                        goto exit; // ...
+        // for each entry i, find lowest N such that V[i] + cycle_delta * N = some V[j].
+        // min(i) is the winner.
+
+        // 3 + (4 * N) == 11
+        // cd*N = Vj - Vi
+        // N = (Vj - Vi) / cd; where N must be integer.
+        std::vector<int> best_score_per_index ( values.size(), 1 << 30 );
+        
+        for (int i = 0; i < values.size(); ++i) {
+            for (int j = 0; j < values.size(); ++j) {
+                if (j == i) continue;
+                
+                double N = (values[j] - values[i]) / static_cast<double>(cycle_delta);
+                if (N >= 0 && static_cast<int>(N) == N) {
+                    best_score_per_index[i] = std::min(best_score_per_index[i], static_cast<int>(N));
+
+                    if (N == 0) { // because of the ordering we take, first time this happens it MUST be the best solution.
+                        reportSolution(values[i]);
+                        return;
                     }
                 }
             }
-            exit:;
+        }
+
+        int best = std::ranges::min(best_score_per_index);
+        for (int i = 0; i < best_score_per_index.size(); ++i) {
+            if (best_score_per_index[i] == best) {
+                reportSolution(values[i] + best * cycle_delta);
+                return;
+            }
         }
         
-        reportSolution(value);
+        throw std::logic_error("No solution");
     }
 
     void parseBenchReset() override {
