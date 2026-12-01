@@ -1,0 +1,2 @@
+Add files such as this to the day_{N} folders.
+They are not tracked by git as configured by the .gitignore.
